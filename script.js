@@ -1,5 +1,7 @@
 // Game state
-let selectedCategories = null; // Array of 3 selected category indices
+const minimumPlayers = 5;
+const playerColors = ['red', 'green', 'blue', 'purple', 'orange', 'teal'];
+let selectedCategories = null;
 let selectedCategoryNames = []; // Names of selected categories
 let playerNames = []; // Names of players for each category (in order of input)
 let playerCategoryMap = {}; // Maps player name to their category index
@@ -71,8 +73,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         initializeGame();
-        showCategoryModal();
     }
+    showCategoryModal();
     setupQuestionPage();
 });
 
@@ -90,19 +92,11 @@ function showCategoryModal() {
     if (!startButton) return;
     // Update start button state and visual feedback
     function updateStartButton() {
-        // Count how many inputs have at least one character (any character, including spaces)
-        let filledCount = 0;
-        
-        nameInputs.forEach(input => {
-            // Check if input has at least one character
-            if (input.value && input.value.length > 0) {
-                filledCount++;
-            }
-        });
+        const filledCount = Array.from(nameInputs).filter(input => input.value.trim()).length;
         // Update visual state of category items
         categoryItems.forEach(item => {
             const input = item.querySelector('.player-name-input');
-            if (input && input.value && input.value.length > 0) {
+            if (input && input.value.trim()) {
                 item.classList.add('selected');
                 item.disabled = false;
             } else {
@@ -111,8 +105,7 @@ function showCategoryModal() {
             }
         });
         
-        // Enable start button if at least 2 inputs have at least one character
-        const shouldEnable = filledCount >= 2;
+        const shouldEnable = filledCount >= minimumPlayers;
         startButton.disabled = !shouldEnable;
         
         // Add visual feedback when ready
@@ -148,8 +141,8 @@ function showCategoryModal() {
         // Get all inputs with values
         const filledInputs = Array.from(nameInputs).filter(input => input.value.trim() !== '');
         
-        if (filledInputs.length < 2) {
-            alert('Пожалуйста, введите имена минимум в 2 категории');
+        if (filledInputs.length < minimumPlayers) {
+            alert(`Введите имена как минимум для ${minimumPlayers} игроков.`);
             return;
         }
         
@@ -186,13 +179,12 @@ function showCategoryModal() {
         
         // Create players array with full info
         players = [];
-        const colorMap = {0: 'red', 1: 'green', 2: 'blue', 3: 'purple', 4: 'orange'}; // Map sorted index to color
         
         names.forEach((name, index) => {
             const categoryIndex = playerToCategory[name];
             const sortedIndex = sortedIndices.indexOf(categoryIndex);
             const categoryName = selectedNames[sortedIndices.indexOf(categoryIndex)];
-            const categoryColor = colorMap[sortedIndex];
+            const categoryColor = playerColors[sortedIndex];
             
             players.push({
                 name: name,
@@ -262,11 +254,6 @@ function initializeGame() {
     const allCategoryIndices = [0, 1, 2, 3, 4, 5];
     const unselectedCategories = allCategoryIndices.filter(idx => !selectedCategories.includes(idx));
     
-    if (unselectedCategories.length === 0) {
-        console.error('Could not determine unselected categories');
-        return;
-    }
-    
     // Build questions array in order: selected categories (12 each) + unselected (12) + additional (6)
     allQuestions = [];
     
@@ -324,11 +311,10 @@ function initializeGame() {
         let questionIndex = 0;
         
         // Color map for selected categories
-        const colorMap = ['red', 'green', 'blue', 'purple', 'orange'];
         
         // Add buttons for each selected category (12 each)
         selectedCategories.forEach((catIndex, sortedIndex) => {
-            const color = colorMap[sortedIndex];
+            const color = playerColors[sortedIndex];
             for (let i = 0; i < 12; i++) {
                 buttonMapping.push({ color: color, questionIndex: questionIndex++ });
             }
@@ -361,8 +347,8 @@ function initializeGame() {
                 let color = 'silver'; // default
                 if (cycleIndex < selectedCategories.length * 12) {
                     const categoryIndex = Math.floor(cycleIndex / 12);
-                    if (categoryIndex < colorMap.length) {
-                        color = colorMap[categoryIndex];
+                    if (categoryIndex < playerColors.length) {
+                        color = playerColors[categoryIndex];
                     }
                 } else if (cycleIndex < selectedCategories.length * 12 + 12) {
                     color = 'silver';
@@ -383,7 +369,7 @@ function initializeGame() {
         // After shuffle, find all silver buttons and randomly select 3 to be gold
         // (they keep silver color on table, but show as gold in question window)
         // Only create if not already loaded from localStorage
-        if (silverToGoldButtons.size === 0) {
+        if (unselectedCategories.length > 0 && silverToGoldButtons.size === 0) {
             const silverButtonNumbers = [];
             for (let i = 0; i < buttonColors.length; i++) {
                 if (buttonColors[i] === 'silver') {
@@ -411,7 +397,6 @@ function initializeGame() {
     } else {
         // Rebuild buttonColors from existing mapping
         buttonColors = [];
-        const colorMap = ['red', 'green', 'blue', 'purple', 'orange'];
         const numSelected = selectedCategories.length;
         const numUnselected = 6 - numSelected;
         const questionsPerCategory = 12;
@@ -423,7 +408,7 @@ function initializeGame() {
                 const cycleIndex = i % allQuestions.length;
                 if (cycleIndex < numSelected * questionsPerCategory) {
                     const categoryIndex = Math.floor(cycleIndex / questionsPerCategory);
-                    buttonColors.push(colorMap[categoryIndex]);
+                    buttonColors.push(playerColors[categoryIndex]);
                 } else if (cycleIndex < numSelected * questionsPerCategory + 12) {
                     buttonColors.push('silver');
                 } else {
@@ -434,7 +419,7 @@ function initializeGame() {
                 if (questionIndex < numSelected * questionsPerCategory) {
                     // Player category
                     const categoryIndex = Math.floor(questionIndex / questionsPerCategory);
-                    buttonColors.push(colorMap[categoryIndex]);
+                    buttonColors.push(playerColors[categoryIndex]);
                 } else if (questionIndex < numSelected * questionsPerCategory + 12) {
                     // Unselected category
                     buttonColors.push('silver');
@@ -479,9 +464,8 @@ function createButtonCategoryMapping() {
             categoryType: ''
         };
         
-        const colorMap = ['red', 'green', 'blue', 'purple', 'orange'];
         
-        if (colorMap.includes(color)) {
+        if (playerColors.includes(color)) {
             // Player category
             const player = players.find(p => p.categoryColor === color);
             categoryInfo.categoryName = player?.categoryName || `${color} категория`;
